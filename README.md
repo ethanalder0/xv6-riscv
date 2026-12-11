@@ -13,6 +13,9 @@ it with the original. (The original xv6 README is in `README`.)
 | 3 | Deadlock | Resource manager with the **Banker's algorithm** (vs no avoidance) | `bankertest` | [docs/03-bankers-algorithm.md](docs/03-bankers-algorithm.md) | _TODO: YouTube link_ |
 | 4 | Starvation | **Priority scheduling + aging** | `priotest` | [docs/04-priority-aging.md](docs/04-priority-aging.md) | _TODO: YouTube link_ |
 
+**[docs/code-walkthrough.md](docs/code-walkthrough.md)** walks through every
+code change, topic by topic, with line links.
+
 Each policy can be switched at runtime by a system call, so the original and
 the modified behavior are compared in the same boot on the same workload:
 

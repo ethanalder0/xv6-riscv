@@ -48,7 +48,8 @@ sys_waitx(void)
   return kwaitx(p, st);
 }
 
-// int setsched(int policy): 0 = round robin, 1 = FCFS. Returns old policy.
+// int setsched(int policy): 0 = round robin, 1 = FCFS, 2 = priority,
+// 3 = priority + aging. Returns the old policy.
 uint64
 sys_setsched(void)
 {

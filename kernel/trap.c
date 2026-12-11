@@ -82,8 +82,8 @@ usertrap(void)
     kexit(-1);
 
   // timer interrupt: charge this tick to the running process, then
-  // (round robin only) give up the CPU. Under FCFS we skip yield(),
-  // which is exactly what makes FCFS non-preemptive.
+  // give up the CPU if the policy is preemptive (RR, priority). Under
+  // FCFS we skip yield(), which is exactly what makes it non-preemptive.
   if (which_dev == 2) {
     p->rtime++;
     if (sched_preempt())
@@ -159,7 +159,7 @@ kerneltrap()
   }
 
   // timer interrupt while a process was in the kernel: charge the
-  // tick, then preempt only if the policy is round robin.
+  // tick, then preempt only if the policy is preemptive (not FCFS).
   if (which_dev == 2 && myproc() != 0) {
     myproc()->rtime++;
     if (sched_preempt())

@@ -7,7 +7,8 @@
 #include "defs.h"
 #include "sched.h"
 
-// Active CPU scheduling policy (SCHED_RR or SCHED_FCFS).
+// Active CPU scheduling policy: SCHED_RR (xv6 default), SCHED_FCFS,
+// SCHED_PRIO or SCHED_AGING (see sched.h).
 // The boot-time default comes from the Makefile (make SCHED=FCFS),
 // and the setsched() system call can change it while xv6 runs.
 #ifndef SCHED_DEFAULT
@@ -461,13 +462,6 @@ kwaitx(uint64 addr, uint64 statsaddr)
   }
 }
 
-// Per-CPU process scheduler.
-// Each CPU calls scheduler() after setting itself up.
-// Scheduler never returns.  It loops, doing:
-//  - choose a process to run.
-//  - swtch to start running that process.
-//  - eventually that process transfers control
-//    via swtch back to the scheduler.
 // Context-switch from this CPU's scheduler thread into p.
 // Caller holds p->lock and has checked p->state == RUNNABLE.
 // Returns when p gives the CPU back via sched().
@@ -606,6 +600,13 @@ setpriority(int pid, int prio)
   return -1;
 }
 
+// Per-CPU process scheduler.
+// Each CPU calls scheduler() after setting itself up.
+// Scheduler never returns.  It loops, doing:
+//  - choose a process to run.
+//  - swtch to start running that process.
+//  - eventually that process transfers control
+//    via swtch back to the scheduler.
 void
 scheduler(void)
 {

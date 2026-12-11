@@ -6,6 +6,8 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "vm.h"
+#include "bank.h"
+#include "bcache.h"
 
 uint64
 sys_exit(void)
@@ -34,6 +36,69 @@ sys_wait(void)
   uint64 p;
   argaddr(0, &p);
   return kwait(p);
+}
+
+// int waitx(int *status, struct schedstat *st)
+uint64
+sys_waitx(void)
+{
+  uint64 p, st;
+  argaddr(0, &p);
+  argaddr(1, &st);
+  return kwaitx(p, st);
+}
+
+// int setsched(int policy): 0 = round robin, 1 = FCFS. Returns old policy.
+uint64
+sys_setsched(void)
+{
+  int policy;
+  argint(0, &policy);
+  return setsched(policy);
+}
+
+// int setpriority(int pid, int priority): 0 = highest, 20 = lowest.
+uint64
+sys_setpriority(void)
+{
+  int pid, prio;
+  argint(0, &pid);
+  argint(1, &prio);
+  return setpriority(pid, prio);
+}
+
+// int bank(int op, int vec[4]): Banker's resource manager (see bank.h).
+uint64
+sys_bank(void)
+{
+  int op, v[4];
+  uint64 addr;
+  argint(0, &op);
+  argaddr(1, &addr);
+  if (copyin(myproc()->pagetable, myproc()->sz, (char *)v, addr, sizeof(v)) < 0)
+    return -1;
+  return bank_op(op, v);
+}
+
+// int bcachectl(int policy, struct bcstat *st)
+// policy >= 0: switch buffer cache policy, reset counters, empty the cache.
+// st != 0:     copy the current counters out.
+uint64
+sys_bcachectl(void)
+{
+  int policy, ret = 0;
+  uint64 addr;
+  argint(0, &policy);
+  argaddr(1, &addr);
+  if (policy >= 0 && (ret = bcache_setpolicy(policy)) < 0)
+    return -1;
+  if (addr != 0) {
+    struct bcstat st;
+    bcache_getstats(&st);
+    if (copyout(myproc()->pagetable, myproc()->sz, addr, (char *)&st, sizeof(st)) < 0)
+      return -1;
+  }
+  return ret;
 }
 
 uint64

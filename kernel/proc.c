@@ -5,6 +5,15 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+#include "sched.h"
+
+// Active CPU scheduling policy (SCHED_RR or SCHED_FCFS).
+// The boot-time default comes from the Makefile (make SCHED=FCFS),
+// and the setsched() system call can change it while xv6 runs.
+#ifndef SCHED_DEFAULT
+#define SCHED_DEFAULT SCHED_RR
+#endif
+volatile int sched_policy = SCHED_DEFAULT;
 
 struct cpu cpus[NCPU];
 
@@ -124,6 +133,16 @@ allocproc(void)
 found:
   p->pid = allocpid();
   p->state = USED;
+
+  // Record arrival time. pids are handed out in increasing order,
+  // so a lower pid always means "arrived earlier" -- FCFS uses that.
+  p->ctime = ticks;
+  p->stime = 0;
+  p->etime = 0;
+  p->rtime = 0;
+  p->priority = PRIO_DEFAULT;
+  p->age = 0;
+  p->lastrun = ticks;
 
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
@@ -330,6 +349,8 @@ kexit(int status)
   if (p == initproc)
     panic("init exiting");
 
+  bank_exit(p); // return any Banker's-managed resources it still holds
+
   // Close all open files.
   for (int fd = 0; fd < NOFILE; fd++) {
     if (p->ofile[fd]) {
@@ -355,6 +376,7 @@ kexit(int status)
   acquire(&p->lock);
 
   p->xstate = status;
+  p->etime = ticks;
   p->state = ZOMBIE;
 
   release(&wait_lock);
@@ -368,6 +390,14 @@ kexit(int status)
 // Return -1 if this process has no children.
 int
 kwait(uint64 addr)
+{
+  return kwaitx(addr, 0);
+}
+
+// Like kwait(), but if statsaddr != 0 also copy the child's
+// scheduling statistics (struct schedstat) out to user space.
+int
+kwaitx(uint64 addr, uint64 statsaddr)
 {
   struct proc *pp;
   int havekids, pid;
@@ -393,6 +423,19 @@ kwait(uint64 addr)
             release(&pp->lock);
             release(&wait_lock);
             return -1;
+          }
+          if (statsaddr != 0) {
+            struct schedstat st;
+            st.pid = pp->pid;
+            st.ctime = pp->ctime;
+            st.stime = pp->stime;
+            st.etime = pp->etime;
+            st.rtime = pp->rtime;
+            if (copyout(p->pagetable, p->sz, statsaddr, (char *)&st, sizeof(st)) < 0) {
+              release(&pp->lock);
+              release(&wait_lock);
+              return -1;
+            }
           }
           pp->parent = 0;
           freeproc(pp);
@@ -425,6 +468,144 @@ kwait(uint64 addr)
 //  - swtch to start running that process.
 //  - eventually that process transfers control
 //    via swtch back to the scheduler.
+// Context-switch from this CPU's scheduler thread into p.
+// Caller holds p->lock and has checked p->state == RUNNABLE.
+// Returns when p gives the CPU back via sched().
+static void
+run_proc(struct cpu *c, struct proc *p)
+{
+  // Switch to chosen process.  It is the process's job
+  // to release its lock and then reacquire it
+  // before jumping back to us.
+  if (p->stime == 0)
+    p->stime = ticks ? ticks : 1; // first time on a CPU (response time)
+  p->lastrun = ticks;
+  p->age = 0;          // aging: it got the CPU, so its boost is used up
+  p->state = RUNNING;
+  c->proc = p;
+  swtch(&c->context, &p->context);
+
+  // Don't re-enable interrupts on release.
+  mycpu()->intena = 0;
+
+  // Process is done running for now.
+  // It should have changed its p->state before coming back.
+  c->proc = 0;
+}
+
+// FCFS: of all RUNNABLE processes, pick the one that arrived first
+// (lowest pid == earliest allocproc()). Returns it with p->lock held,
+// or 0 if nothing is runnable.
+static struct proc *
+fcfs_pick(void)
+{
+  struct proc *p, *best = 0;
+  int bestpid = 0;
+
+  // Pass 1: find the oldest RUNNABLE process. Each lock is held only
+  // while we look at that entry, so we never hold two proc locks.
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if (p->state == RUNNABLE && (best == 0 || p->pid < bestpid)) {
+      best = p;
+      bestpid = p->pid;
+    }
+    release(&p->lock);
+  }
+  if (best == 0)
+    return 0;
+
+  // Pass 2: re-lock it and re-check. Another CPU may have taken it
+  // (or it may have been killed/reused) between the two passes.
+  acquire(&best->lock);
+  if (best->state == RUNNABLE && best->pid == bestpid)
+    return best;
+  release(&best->lock);
+  return 0;
+}
+
+// Effective priority used by the priority schedulers (lower = better).
+// Under SCHED_AGING, every tick spent waiting improves it by one level.
+static int
+effprio(struct proc *p)
+{
+  int e = p->priority;
+  if (sched_policy == SCHED_AGING)
+    e -= p->age / AGE_TICKS;
+  return e < PRIO_HIGHEST ? PRIO_HIGHEST : e;
+}
+
+// Priority scheduling: pick the RUNNABLE process with the best (lowest)
+// effective priority. Ties go to whichever has waited longest since it
+// last ran, so equal-priority processes share the CPU round-robin style.
+// Same two-pass locking as fcfs_pick(). Returns with p->lock held.
+static struct proc *
+prio_pick(void)
+{
+  struct proc *p, *best = 0;
+  int bestpid = 0, bestprio = 0;
+  uint bestlast = 0;
+
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if (p->state == RUNNABLE) {
+      int e = effprio(p);
+      if (best == 0 || e < bestprio || (e == bestprio && p->lastrun < bestlast)) {
+        best = p;
+        bestpid = p->pid;
+        bestprio = e;
+        bestlast = p->lastrun;
+      }
+    }
+    release(&p->lock);
+  }
+  if (best == 0)
+    return 0;
+  acquire(&best->lock);
+  if (best->state == RUNNABLE && best->pid == bestpid)
+    return best;
+  release(&best->lock);
+  return 0;
+}
+
+// Aging, called by clockintr() on CPU 0 once per tick: every process that
+// is RUNNABLE (ready but not running) gets older. Safe to take p->lock
+// here: interrupts are off whenever this CPU holds a spinlock, so the
+// timer can't have interrupted code that holds one of these locks.
+void
+age_procs(void)
+{
+  struct proc *p;
+  if (sched_policy != SCHED_AGING)
+    return;
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if (p->state == RUNNABLE)
+      p->age++;
+    release(&p->lock);
+  }
+}
+
+// setpriority(pid, prio) system call. Returns the old priority, or -1.
+int
+setpriority(int pid, int prio)
+{
+  struct proc *p;
+  if (prio < PRIO_HIGHEST || prio > PRIO_LOWEST)
+    return -1;
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if (p->pid == pid && p->state != UNUSED) {
+      int old = p->priority;
+      p->priority = prio;
+      release(&p->lock);
+      return old;
+    }
+    release(&p->lock);
+  }
+  return -1;
+}
+
 void
 scheduler(void)
 {
@@ -442,25 +623,32 @@ scheduler(void)
     intr_off();
 
     int found = 0;
-    for (p = proc; p < &proc[NPROC]; p++) {
-      acquire(&p->lock);
-      if (p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
-        p->state = RUNNING;
-        c->proc = p;
-        swtch(&c->context, &p->context);
-
-        // Don't re-enable interrupts on release.
-        mycpu()->intena = 0;
-
-        // Process is done running for now.
-        // It should have changed its p->state before coming back.
-        c->proc = 0;
+    if (sched_policy == SCHED_FCFS) {
+      // FCFS: always run the earliest-arrived runnable process.
+      // It keeps the CPU until it exits or blocks (sleep), because
+      // usertrap()/kerneltrap() no longer yield() on timer ticks.
+      if ((p = fcfs_pick()) != 0) {
+        run_proc(c, p);
+        release(&p->lock);
         found = 1;
       }
-      release(&p->lock);
+    } else if (sched_policy == SCHED_PRIO || sched_policy == SCHED_AGING) {
+      if ((p = prio_pick()) != 0) {
+        run_proc(c, p);
+        release(&p->lock);
+        found = 1;
+      }
+    } else {
+      // Original xv6 round robin: walk the table in order and give
+      // every RUNNABLE process one time slice (until the next tick).
+      for (p = proc; p < &proc[NPROC]; p++) {
+        acquire(&p->lock);
+        if (p->state == RUNNABLE) {
+          run_proc(c, p);
+          found = 1;
+        }
+        release(&p->lock);
+      }
     }
     if (found == 0) {
       // nothing to run; stop running on this core until an interrupt.
@@ -494,6 +682,26 @@ sched(void)
   intena = mycpu()->intena;
   swtch(&p->context, &mycpu()->context);
   mycpu()->intena = intena;
+}
+
+// Change the scheduling policy; returns the old one, or -1 if invalid.
+int
+setsched(int policy)
+{
+  if (policy < SCHED_RR || policy > SCHED_AGING)
+    return -1;
+  int old = sched_policy;
+  sched_policy = policy;
+  return old;
+}
+
+// Called from the timer-interrupt path in trap.c: should the running
+// process be preempted? RR and the priority policies: yes, every tick
+// (the scheduler then re-picks the best process). FCFS: never.
+int
+sched_preempt(void)
+{
+  return sched_policy != SCHED_FCFS;
 }
 
 // Give up the CPU for one scheduling round.

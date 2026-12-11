@@ -13,6 +13,7 @@ OBJS = \
   $K/main.o \
   $K/vm.o \
   $K/proc.o \
+  $K/bank.o \
   $K/swtch.o \
   $K/trampoline.o \
   $K/trap.o \
@@ -79,6 +80,11 @@ CFLAGS += -fno-builtin-free
 CFLAGS += -fno-builtin-memcpy -Wno-main
 CFLAGS += -fno-builtin-printf -fno-builtin-fprintf -fno-builtin-vprintf
 CFLAGS += -I.
+
+# Boot-time CPU scheduling policy: make qemu SCHED=RR (default), FCFS, PRIO or AGING.
+# It can also be switched at runtime with the setsched() system call.
+SCHED ?= RR
+CFLAGS += -DSCHED_DEFAULT=SCHED_$(SCHED)
 CFLAGS += $(shell $(CC) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
 
 # Disable PIE when possible (for Ubuntu 16.10 toolchain)
@@ -90,6 +96,12 @@ CFLAGS += -fno-pie -nopie
 endif
 
 LDFLAGS = -z max-page-size=4096
+
+# Rebuild proc.o whenever SCHED changes (the stamp file name encodes it).
+$K/proc.o: $K/.sched_$(SCHED)
+$K/.sched_$(SCHED):
+	rm -f $K/.sched_*
+	touch $@
 
 $K/kernel: $(OBJS) $K/kernel.ld
 	$(LD) $(LDFLAGS) -T $K/kernel.ld -o $K/kernel $(OBJS) 
@@ -151,6 +163,10 @@ UPROGS=\
 	$U/_forphan\
 	$U/_dorphan\
 	$U/_sync\
+	$U/_schedtest\
+	$U/_bcachetest\
+	$U/_bankertest\
+	$U/_priotest\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
@@ -160,7 +176,7 @@ fs.img: mkfs/mkfs README $(UPROGS)
 clean: 
 	rm -f *.tex *.dvi *.idx *.aux *.log *.ind *.ilg \
 	*/*.o */*.d */*.asm */*.sym \
-	$K/kernel fs.img \
+	$K/kernel fs.img $K/.sched_* \
 	mkfs/mkfs .gdbinit \
         $U/usys.S \
 	$(UPROGS)

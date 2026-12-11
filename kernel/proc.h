@@ -89,6 +89,18 @@ struct proc {
   int xstate;           // Exit status to be returned to parent's wait
   int pid;              // Process ID
 
+  // Scheduling statistics (in ticks). Written with p->lock held
+  // (rtime is only ever touched by the CPU running this process).
+  uint ctime;           // creation (arrival) time
+  uint stime;           // first time scheduled; 0 = never run yet
+  uint etime;           // exit time
+  uint rtime;           // ticks spent RUNNING
+
+  // Priority scheduling (p->lock). Effective priority = priority - age.
+  int priority;         // base priority, 0 = highest, 20 = lowest
+  int age;              // ticks spent RUNNABLE since it last ran (SCHED_AGING)
+  uint lastrun;         // tick when it was last given the CPU (tie-break)
+
   // wait_lock must be held when using this:
   struct proc *parent; // Parent process
 

@@ -43,3 +43,8 @@ entry("sbrk");
 entry("pause");
 entry("uptime");
 entry("sync");
+entry("waitx");
+entry("setsched");
+entry("setpriority");
+entry("bank");
+entry("bcachectl");

@@ -78,6 +78,16 @@ int             printk(char*, ...) __attribute__ ((format (printf, 1, 2)));
 void            panic(char*) __attribute__((noreturn));
 void            printkinit(void);
 
+// bank.c
+void            bankinit(void);
+int             bank_op(int, int*);
+void            bank_exit(struct proc*);
+
+// bio.c (policy)
+struct bcstat;
+int             bcache_setpolicy(int);
+void            bcache_getstats(struct bcstat*);
+
 // proc.c
 int             cpuid(void);
 void            kexit(int);
@@ -98,6 +108,11 @@ void            sleep_prepare(void*);
 void            sleep(void);
 void            userinit(void);
 int             kwait(uint64);
+int             kwaitx(uint64, uint64);
+int             setsched(int);
+int             sched_preempt(void);
+void            age_procs(void);
+int             setpriority(int, int);
 void            wakeup(void*);
 void            yield(void);
 int             either_copyout(int user_dst, uint64 dst, void *src, uint64 len);

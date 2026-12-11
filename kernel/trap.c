@@ -81,9 +81,14 @@ usertrap(void)
   if (killed(p))
     kexit(-1);
 
-  // give up the CPU if this is a timer interrupt.
-  if (which_dev == 2)
-    yield();
+  // timer interrupt: charge this tick to the running process, then
+  // (round robin only) give up the CPU. Under FCFS we skip yield(),
+  // which is exactly what makes FCFS non-preemptive.
+  if (which_dev == 2) {
+    p->rtime++;
+    if (sched_preempt())
+      yield();
+  }
 
   prepare_return();
 
@@ -153,9 +158,13 @@ kerneltrap()
     panic("kerneltrap");
   }
 
-  // give up the CPU if this is a timer interrupt.
-  if (which_dev == 2 && myproc() != 0)
-    yield();
+  // timer interrupt while a process was in the kernel: charge the
+  // tick, then preempt only if the policy is round robin.
+  if (which_dev == 2 && myproc() != 0) {
+    myproc()->rtime++;
+    if (sched_preempt())
+      yield();
+  }
 
   // the yield() may have caused some traps to occur,
   // so restore trap registers for use by kernelvec.S's sepc instruction.
@@ -171,6 +180,7 @@ clockintr()
     ticks++;
     wakeup(&ticks);
     release(&tickslock);
+    age_procs(); // SCHED_AGING: waiting processes gain priority
   }
 
   // ask for the next timer interrupt. this also clears

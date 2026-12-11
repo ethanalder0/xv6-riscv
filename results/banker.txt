@@ -1,0 +1,82 @@
+# xv6 SCHED=RR CPUS=1 commands=['bankertest']
+nmeta 47 (boot, super, log blocks 31, inode blocks 13, bitmap blocks 1) blocks 1953 total 2000
+balloc: first 1152 blocks have been allocated
+balloc: write bitmap block at sector 46
+
+xv6 kernel is booting
+
+init: starting sh
+$ bankertest
+
+===== classic: WITHOUT avoidance =====
+
+bank: init, total=[1 1 0], mode=NO AVOIDANCE
+bank: P0 requests [1 0 0] -> GRANTED, available now [0 1 0]
+bank: P1 requests [0 1 0] -> GRANTED, available now [0 0 0]
+bank: P0 requests [0 1 0] -> WAIT (not available)
+bank: P1 requests [1 0 0] -> WAIT (not available)
+bank: DEADLOCK! all 2 processes are waiting for each other
+--- result:  P0 DEADLOCKED@t=4  P1 DEADLOCKED@t=4
+--- deadlock: processes had to be aborted
+
+===== classic: WITH Banker's algorithm =====
+
+bank: init, total=[1 1 0], mode=BANKER (avoidance)
+bank: P0 requests [1 0 0] -> GRANTED, available now [0 1 0], safe sequence: P0 P1
+bank: P1 requests [0 1 0] -> WAIT (would be UNSAFE)
+bank: P0 requests [0 1 0] -> GRANTED, available now [0 0 0], safe sequence: P0 P1
+bank: P0 releases [1 1 0], available now [1 1 0]
+bank: P1 (woken) request [0 1 0] -> GRANTED, available now [1 0 0], safe sequence: P1
+bank: P1 requests [1 0 0] -> GRANTED, available now [0 0 0], safe sequence: P1
+bank: P1 releases [1 1 0], available now [1 1 0]
+--- result:  P0 done@t=6  P1 done@t=8
+--- all processes finished
+
+===== textbook: WITHOUT avoidance =====
+
+bank: init, total=[10 5 7], mode=NO AVOIDANCE
+bank: P0 requests [0 1 0] -> GRANTED, available now [10 4 7]
+bank: P1 requests [2 0 0] -> GRANTED, available now [8 4 7]
+bank: P2 requests [3 0 2] -> GRANTED, available now [5 4 5]
+bank: P3 requests [2 1 1] -> GRANTED, available now [3 3 4]
+bank: P4 requests [0 0 2] -> GRANTED, available now [3 3 2]
+bank: P1 requests [1 0 2] -> GRANTED, available now [2 3 0]
+bank: P4 requests [3 3 0] -> WAIT (not available)
+bank: P0 requests [0 2 0] -> GRANTED, available now [2 1 0]
+bank: P0 requests [7 2 3] -> WAIT (not available)
+bank: P1 requests [0 2 0] -> WAIT (not available)
+bank: P2 requests [6 0 0] -> WAIT (not available)
+bank: P3 requests [0 1 1] -> WAIT (not available)
+bank: DEADLOCK! all 5 processes are waiting for each other
+--- result:  P0 DEADLOCKED@t=9  P1 DEADLOCKED@t=9  P2 DEADLOCKED@t=9  P3 DEADLOCKED@t=9  P4 DEADLOCKED@t=9
+--- deadlock: processes had to be aborted
+
+===== textbook: WITH Banker's algorithm =====
+
+bank: init, total=[10 5 7], mode=BANKER (avoidance)
+bank: P0 requests [0 1 0] -> GRANTED, available now [10 4 7], safe sequence: P0 P1 P2 P3 P4
+bank: P1 requests [2 0 0] -> GRANTED, available now [8 4 7], safe sequence: P0 P1 P2 P3 P4
+bank: P2 requests [3 0 2] -> GRANTED, available now [5 4 5], safe sequence: P1 P2 P3 P4 P0
+bank: P3 requests [2 1 1] -> GRANTED, available now [3 3 4], safe sequence: P1 P3 P4 P0 P2
+bank: P4 requests [0 0 2] -> GRANTED, available now [3 3 2], safe sequence: P1 P3 P4 P0 P2
+bank: P1 requests [1 0 2] -> GRANTED, available now [2 3 0], safe sequence: P1 P3 P4 P0 P2
+bank: P4 requests [3 3 0] -> WAIT (not available)
+bank: P0 requests [0 2 0] -> WAIT (would be UNSAFE)
+bank: P1 requests [0 2 0] -> GRANTED, available now [2 1 0], safe sequence: P1 P3 P4 P0 P2
+bank: P2 requests [6 0 0] -> WAIT (not available)
+bank: P3 requests [0 1 1] -> WAIT (not available)
+bank: P1 releases [3 2 2], available now [5 3 2]
+bank: P3 (woken) request [0 1 1] -> GRANTED, available now [5 2 1], safe sequence: P3 P4 P0 P2
+bank: P0 (woken) request [0 2 0] -> GRANTED, available now [5 0 1], safe sequence: P3 P0 P2 P4
+bank: P0 requests [7 2 3] -> WAIT (not available)
+bank: P3 releases [2 2 2], available now [7 2 3]
+bank: P0 (woken) request [7 2 3] -> GRANTED, available now [0 0 0], safe sequence: P0 P2 P4
+bank: P0 releases [7 5 3], available now [7 5 3]
+bank: P2 (woken) request [6 0 0] -> GRANTED, available now [1 5 3], safe sequence: P2 P4
+bank: P2 releases [9 0 2], available now [10 5 5]
+bank: P4 (woken) request [3 3 0] -> GRANTED, available now [7 2 5], safe sequence: P4
+bank: P4 requests [1 0 1] -> GRANTED, available now [6 2 4], safe sequence: P4
+bank: P4 releases [4 3 3], available now [10 5 7]
+--- result:  P0 done@t=15  P1 done@t=11  P2 done@t=17  P3 done@t=13  P4 done@t=19
+--- all processes finished
+$ 

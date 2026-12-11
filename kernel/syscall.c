@@ -103,6 +103,11 @@ extern uint64 sys_link(void);
 extern uint64 sys_mkdir(void);
 extern uint64 sys_close(void);
 extern uint64 sys_sync(void);
+extern uint64 sys_waitx(void);
+extern uint64 sys_setsched(void);
+extern uint64 sys_setpriority(void);
+extern uint64 sys_bank(void);
+extern uint64 sys_bcachectl(void);
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -130,6 +135,11 @@ static uint64 (*syscalls[])(void) = {
   [SYS_mkdir]   = sys_mkdir,
   [SYS_close]   = sys_close,
   [SYS_sync]    = sys_sync,
+  [SYS_waitx]   = sys_waitx,
+  [SYS_setsched] = sys_setsched,
+  [SYS_setpriority] = sys_setpriority,
+  [SYS_bank]    = sys_bank,
+  [SYS_bcachectl] = sys_bcachectl,
   // clang-format on
 };
 

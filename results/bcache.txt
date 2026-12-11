@@ -1,0 +1,19 @@
+# xv6 SCHED=RR CPUS=1 commands=['bcachetest']
+
+xv6 kernel is booting
+
+init: starting sh
+$ bcachetest
+bcachetest: buffer cache has 30 blocks
+creating test files...
+
+[hotcold] 30 rounds: re-read 16-block hot file, then 6 new cold blocks
+  LRU (xv6 default)  hits 1679  misses (disk reads) 200  hit rate 89.4%
+  FIFO               hits 1380  misses (disk reads) 499  hit rate 73.4%
+
+[loop] read a 40-block file 3 times (bigger than the cache)
+  LRU (xv6 default)  hits 173  misses (disk reads) 127  hit rate 57.7%
+  FIFO               hits 170  misses (disk reads) 130  hit rate 56.7%
+  (all 120 data-block reads miss under both; the hits are the file's
+   indirect block and directory/inode blocks, which stay cached)
+$ 

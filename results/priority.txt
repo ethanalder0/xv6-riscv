@@ -1,4 +1,7 @@
 # xv6 SCHED=RR CPUS=1 commands=['priotest']
+nmeta 47 (boot, super, log blocks 31, inode blocks 13, bitmap blocks 1) blocks 1953 total 2000
+balloc: first 1152 blocks have been allocated
+balloc: write bitmap block at sector 46
 
 xv6 kernel is booting
 
@@ -8,29 +11,29 @@ priotest: L (prio 5, burst 5) arrives first, then A and B (prio 0, burst 20)
 priority 0 = highest; aging: +1 level per tick spent waiting
 
 === RR (xv6 default, ignores priority) ===
-timeline: LABLABLABLABLBABABABABABABABABABABABABABABAAB
+timeline: ABLABLLABLAABBLBABAABBABABABABAABABABBABAABAB
 job prio burst | 1st unit done   end | turn  wait
- L    5     5 |             3    15 |   15    10
- A    0    20 |             4    51 |   51    28
- B    0    20 |             5    52 |   52    28
+ L    5     5 |             3    12 |   12     8
+ A    0    20 |             1    36 |   36    20
+ B    0    20 |             2    36 |   36    20
 
 === PRIORITY (no aging) ===
-timeline: ABABABABABABABABABABABABABABABABABABABABLLLLL
+timeline: ABABAABBABABAABBABAABBABABABABABABABBAABLLLLL
 job prio burst | 1st unit done   end | turn  wait
- L    5     5 |            43    47 |   47    41
- A    0    20 |             3    41 |   41    21
- B    0    20 |             4    42 |   42    21
+ L    5     5 |            33    36 |   36    31
+ A    0    20 |             1    31 |   31    16
+ B    0    20 |             2    32 |   32    16
 
 === PRIORITY + AGING ===
-timeline: AABABABALABABLBAALBABABLABAALBAABABBABAABBBBB
+timeline: ABAABLABABALBBABABLAABABBALBABABLABBAABABABBA
 job prio burst | 1st unit done   end | turn  wait
- L    5     5 |            11    35 |   35    30
- A    0    20 |             1    48 |   48    26
- B    0    20 |             4    53 |   53    27
+ L    5     5 |             5    29 |   29    25
+ A    0    20 |             1    37 |   37    19
+ B    0    20 |             2    36 |   36    21
 
 === low-priority job L (ticks) ===
                    1st unit done   finished
-RR                             3         15
-PRIORITY                      43         47   <- starved until A and B finish
-PRIORITY + AGING              11         35
+RR                             3         12
+PRIORITY                      33         36   <- starved until A and B finish
+PRIORITY + AGING               5         29
 $ 

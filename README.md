@@ -8,13 +8,10 @@ it with the original. (The original xv6 README is in `README`.)
 
 | # | Course topic | Modification | Demo | Write-up | Video |
 |---|---|---|---|---|---|
-| 1 | CPU scheduling | Round Robin → non-preemptive **FCFS** | `schedtest` | [docs/01-fcfs-scheduler.md](docs/01-fcfs-scheduler.md) | _TODO: YouTube link_ |
-| 2 | Memory / caching | Buffer cache replacement **LRU → FIFO** | `bcachetest` | [docs/02-buffer-cache-fifo.md](docs/02-buffer-cache-fifo.md) | _TODO: YouTube link_ |
-| 3 | Deadlock | Resource manager with the **Banker's algorithm** (vs no avoidance) | `bankertest` | [docs/03-bankers-algorithm.md](docs/03-bankers-algorithm.md) | _TODO: YouTube link_ |
-| 4 | Starvation | **Priority scheduling + aging** | `priotest` | [docs/04-priority-aging.md](docs/04-priority-aging.md) | _TODO: YouTube link_ |
-
-**[docs/code-walkthrough.md](docs/code-walkthrough.md)** walks through every
-code change, topic by topic, with line links.
+| 1 | CPU scheduling | Round Robin → non-preemptive **FCFS** | `schedtest` | [docs/01-fcfs-scheduler.md](docs/01-fcfs-scheduler.md) | [video](videos/1-fcfs-scheduling.mp4) |
+| 2 | Memory / caching | Buffer cache replacement **LRU → FIFO** | `bcachetest` | [docs/02-buffer-cache-fifo.md](docs/02-buffer-cache-fifo.md) | [video](videos/2-buffer-cache-lru-fifo.mp4) |
+| 3 | Deadlock | Resource manager with the **Banker's algorithm** (vs no avoidance) | `bankertest` | [docs/03-bankers-algorithm.md](docs/03-bankers-algorithm.md) | [video](videos/3-bankers-algorithm.mp4) |
+| 4 | Starvation | **Priority scheduling + aging** | `priotest` | [docs/04-priority-aging.md](docs/04-priority-aging.md) | [video](videos/4-priority-aging.mp4) |
 
 Each policy can be switched at runtime by a system call, so the original and
 the modified behavior are compared in the same boot on the same workload:
@@ -26,6 +23,15 @@ the modified behavior are compared in the same boot on the same workload:
 | `setpriority(pid, prio)` | 0 = highest … 20 = lowest (default 10) |
 | `bcachectl(policy, &stats)` | 0 = LRU (original), 1 = FIFO; hit/miss counters |
 | `bank(op, vec)` | claim / request / release resources; mode = no avoidance or Banker's |
+
+## Demonstration videos
+
+One video per topic, stored in [`videos/`](videos/):
+
+1. [FCFS scheduling](videos/1-fcfs-scheduling.mp4)
+2. [Buffer cache: LRU vs FIFO](videos/2-buffer-cache-lru-fifo.mp4)
+3. [Banker's algorithm](videos/3-bankers-algorithm.mp4)
+4. [Priority scheduling with aging](videos/4-priority-aging.mp4)
 
 ## Running it (Windows + Docker Desktop)
 

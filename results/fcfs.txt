@@ -8,77 +8,77 @@ schedtest: 4 CPU-bound jobs, bursts: A=30 B=5 C=5 D=5
 
 === RR (xv6 default) ===
 job  pid burst | arrive start   end |  resp  turn  wait   cpu | done#
- A     4    30 |      0     0    47 |     0    47    16    31 |     4
- B     5     5 |      0     1    21 |     1    21    16     5 |     1
- C     6     5 |      0     2    23 |     2    23    17     6 |     3
- D     7     5 |      0     3    22 |     3    22    17     5 |     2
-average response 1.5  turnaround 28.2  waiting 16.5 (ticks)
+ A     4    30 |      0     0    34 |     0    34    10    24 |     4
+ B     5     5 |      0     1    13 |     1    13    10     3 |     1
+ C     6     5 |      0     2    15 |     2    15    11     4 |     3
+ D     7     5 |      0     3    14 |     3    14    11     3 |     2
+average response 1.5  turnaround 19.0  waiting 10.5 (ticks)
 completion order: B D C A 
 
 === FCFS ===
 job  pid burst | arrive start   end |  resp  turn  wait   cpu | done#
- A     8    30 |      0     0    31 |     0    31     0    31 |     1
- B     9     5 |      0    31    37 |    31    37    31     6 |     2
- C    10     5 |      0    37    43 |    37    43    37     6 |     3
- D    11     5 |      0    43    48 |    43    48    43     5 |     4
-average response 27.7  turnaround 39.7  waiting 27.7 (ticks)
+ A     8    30 |      0     0    24 |     0    24     0    24 |     1
+ B     9     5 |      0    24    27 |    24    27    24     3 |     2
+ C    10     5 |      0    27    32 |    27    32    27     5 |     3
+ D    11     5 |      0    32    36 |    32    36    32     4 |     4
+average response 20.7  turnaround 29.7  waiting 20.7 (ticks)
 completion order: A B C D 
 
 === comparison (avg ticks) ===
                 RR    FCFS
-response       1.5    27.7
-turnaround    28.2    39.7
-waiting       16.5    27.7
+response       1.5    20.7
+turnaround    19.0    29.7
+waiting       10.5    20.7
 $ schedtest trace 8 2 2
 schedtest: 3 CPU-bound jobs, bursts: A=8 B=2 C=2
 
 === RR (xv6 default) ===
-timeline: ABCABCAAAAAA
+timeline: BCABACAAAAAA
 job  pid burst | arrive start   end |  resp  turn  wait   cpu | done#
- A    13     8 |      0     0    13 |     0    13     4     9 |     3
- B    14     2 |      0     1     7 |     1     7     5     2 |     1
- C    15     2 |      0     2     7 |     2     7     5     2 |     2
-average response 1.0  turnaround 9.0  waiting 4.6 (ticks)
+ A    13     8 |      0     0    10 |     0    10     3     7 |     3
+ B    14     2 |      0     1     4 |     1     4     3     1 |     1
+ C    15     2 |      0     2     6 |     2     6     4     2 |     2
+average response 1.0  turnaround 6.6  waiting 3.3 (ticks)
 completion order: B C A 
 
 === FCFS ===
 timeline: AAAAAAAABBCC
 job  pid burst | arrive start   end |  resp  turn  wait   cpu | done#
- A    16     8 |      0     0     9 |     0     9     0     9 |     1
- B    17     2 |      0     9    11 |     9    11     9     2 |     2
- C    18     2 |      0    11    13 |    11    13    11     2 |     3
-average response 6.6  turnaround 11.0  waiting 6.6 (ticks)
+ A    16     8 |      0     0     7 |     0     7     0     7 |     1
+ B    17     2 |      0     7     9 |     7     9     7     2 |     2
+ C    18     2 |      0     9    10 |     9    10     9     1 |     3
+average response 5.3  turnaround 8.6  waiting 5.3 (ticks)
 completion order: A B C 
 
 === comparison (avg ticks) ===
                 RR    FCFS
-response       1.0     6.6
-turnaround     9.0    11.0
-waiting        4.6     6.6
+response       1.0     5.3
+turnaround     6.6     8.6
+waiting        3.3     5.3
 $ schedtest both 5 5 5 30
 schedtest: 4 CPU-bound jobs, bursts: A=5 B=5 C=5 D=30
 
 === RR (xv6 default) ===
 job  pid burst | arrive start   end |  resp  turn  wait   cpu | done#
- A    20     5 |      0     0    20 |     0    20    15     5 |     1
- B    21     5 |      0     1    22 |     1    22    16     6 |     3
- C    22     5 |      0     2    21 |     2    21    16     5 |     2
- D    23    30 |      0     3    47 |     3    47    16    31 |     4
-average response 1.5  turnaround 27.5  waiting 15.7 (ticks)
-completion order: A C B D 
+ A    20     5 |      0     0    15 |     0    15    11     4 |     2
+ B    21     5 |      0     1    15 |     1    15    11     4 |     3
+ C    22     5 |      0     2    14 |     2    14    11     3 |     1
+ D    23    30 |      0     3    36 |     3    36    11    25 |     4
+average response 1.5  turnaround 20.0  waiting 11.0 (ticks)
+completion order: C A B D 
 
 === FCFS ===
 job  pid burst | arrive start   end |  resp  turn  wait   cpu | done#
  A    24     5 |      0     0     5 |     0     5     0     5 |     1
- B    25     5 |      0     5    11 |     5    11     5     6 |     2
- C    26     5 |      0    11    16 |    11    16    11     5 |     3
- D    27    30 |      0    16    48 |    16    48    16    32 |     4
-average response 8.0  turnaround 20.0  waiting 8.0 (ticks)
+ B    25     5 |      0     5     9 |     5     9     5     4 |     2
+ C    26     5 |      0     9    13 |     9    13     9     4 |     3
+ D    27    30 |      0    13    37 |    13    37    13    24 |     4
+average response 6.7  turnaround 16.0  waiting 6.7 (ticks)
 completion order: A B C D 
 
 === comparison (avg ticks) ===
                 RR    FCFS
-response       1.5     8.0
-turnaround    27.5    20.0
-waiting       15.7     8.0
+response       1.5     6.7
+turnaround    20.0    16.0
+waiting       11.0     6.7
 $ 

@@ -1,7 +1,4 @@
 # xv6 SCHED=RR CPUS=1 commands=['bankertest']
-nmeta 47 (boot, super, log blocks 31, inode blocks 13, bitmap blocks 1) blocks 1953 total 2000
-balloc: first 1152 blocks have been allocated
-balloc: write bitmap block at sector 46
 
 xv6 kernel is booting
 
